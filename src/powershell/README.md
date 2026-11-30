@@ -49,7 +49,7 @@ Requests are handled one at a time, so while the executables are being searched,
 
 [`src/go/`](../go/) is the same dashboard as a self-contained binary for Windows, Linux and macOS. It serves the same API and keeps its own copy of the UI:
 
-- **UI:** `src/go/www/` is a copy of `www/`. When you change the UI, change both copies, or copy one over the other.
+- **UI:** `src/go/www/` is a copy of `www/`. When you change the UI, change both copies, or copy one over the other. After changing the Executables table, run `node tools/benchmark/executables-table/check.mjs` from the repo root; see [tools/benchmark](../../tools/benchmark/). Its scripts use `app.js`'s own `executables`, `setExecutables`, `renderExecutables` and `collator`, so if you rename those, update the scripts too.
 - **Software list:** `Get-InstalledSoftware` and `src/go/software_windows.go` use the same registry keys and filtering as [`list_installed_software.ps1`](../useful-scripts/list_installed_software.ps1). If you change one, change the others to match.
 - **Executables list:** `Get-Executable` and `src/go/executables_windows.go` use the same drives, categories and order as [`list_executables.ps1`](../useful-scripts/list_executables.ps1). If you change one, change the others to match.
 - **IP addresses:** `Get-IPAddress` and `ipAddresses` in `src/go/server.go` skip the same addresses as [`list_host_information.ps1`](../useful-scripts/list_host_information.ps1) and `.sh`. If you change one, change the others to match.

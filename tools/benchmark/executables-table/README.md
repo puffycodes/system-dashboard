@@ -35,12 +35,12 @@ Options, for all three scripts:
 - `check.mjs` checks, after a scan:
     - **Sort orders.** Every column, in both directions, against a plain sort with the comparison the table used before it was sped up, with ties broken by directory, then name.
     - **The filter.** Rows matching the name or directory, case-insensitive, and the `<shown> of <total>` count.
-    - **Scrolling.** At several points, the first row in view is the right one and shows its item. At the bottom, the last row is the list's last.
+    - **Scrolling.** At several points, the first row in view is the right one and shows its item. At the bottom, the last row is the list's last and ends at the bottom of the box. On very long lists, the check allows a few pixels: Chrome keeps some positions as 32-bit floats, which are whole pixels beyond 2^23 px (about 250,000 rows).
     - **Layout.** The header row stays in view, a long directory is cut off with its full text on hover, and only about the rows in view are in the page.
 - `screenshots.mjs` scrolls to the middle of the list and saves `light.png` and `dark.png` at 1280 px wide, and `narrow.png` at 420 px.
 - `scan.mjs` has what the three share: the `--items` option, the dashboard served with the fake list, and pressing Scan and waiting for the list.
 
-`check.mjs` and the "page's work only" timing call the page's own functions and state in `app.js`, such as `executables`, `setExecutables` and `renderExecutables`. If those are renamed, update the scripts. On a page that doesn't have them, such as the version before the speed-up, `bench.mjs` skips that timing.
+`check.mjs` and the "page's work only" timing call the page's own functions and state in `app.js`, such as `executables`, `setExecutables`, `renderExecutables` and `collator`. If those are renamed, update the scripts. On a page that doesn't have them, such as the version before the speed-up, `bench.mjs` skips that timing.
 
 ## Results
 
@@ -53,5 +53,7 @@ Options, for all three scripts:
 | Filter | 13–29 s | 0.01–0.16 s |
 | Sort, a column not sorted yet | 31–33 s | 0.06–0.14 s |
 | Sort, a column already sorted | 32 s | under 0.01 s |
+
+`check.mjs` passes on the fake list, and with `--url` against the PowerShell server with a real scan (261,109 items).
 
 The fake list is harder to sort than a real one, which has fewer distinct names. For the real-scan results, see [KI-2026-001](../../../docs/known-issues.md#ki-2026-001-the-executables-table-is-slow-for-very-large-lists).

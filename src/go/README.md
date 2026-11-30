@@ -88,6 +88,8 @@ To check vet on another OS without running tests: `GOOS=linux go vet ./...` or `
 CGO_ENABLED=0 GOOS=linux go test -c -o linux.test .    # then in WSL: ./linux.test -test.v
 ```
 
+The Go tests don't cover the UI in `www/`. The Executables table is checked in headless Chrome by [tools/benchmark/executables-table](../../tools/benchmark/executables-table/), with a fake list or, with `--url`, against a running dashboard.
+
 ## Layout
 
 | Path | Purpose |
@@ -138,7 +140,7 @@ The executables lists match `list_executables` file for file, in the same order:
 
 ## Keeping in sync
 
-- **UI:** `go:embed` can't reach files outside this folder, so `www/` is a copy of `src/powershell/www/`. When you change the UI, change both copies, or copy one over the other.
+- **UI:** `go:embed` can't reach files outside this folder, so `www/` is a copy of `src/powershell/www/`. When you change the UI, change both copies, or copy one over the other. After changing the Executables table, run `node tools/benchmark/executables-table/check.mjs` from the repo root; see [tools/benchmark](../../tools/benchmark/). Its scripts use `app.js`'s own `executables`, `setExecutables`, `renderExecutables` and `collator`, so if you rename those, update the scripts too.
 - **Software lists:** if you change what the `.ps1` or `.sh` script lists, change `software_windows.go`, `software_linux.go` or `software_darwin.go` (and `macos.go`) to match.
 - **Executables lists:** if you change what `list_executables.ps1` or `.sh` lists, or its categories, change `executables_windows.go`, `executables_linux.go` or `executables_darwin.go` (and `macos.go`), and `Get-Executable` in the PowerShell version, to match.
 - **Download formats:** `softwareFormats` and `executableFormats` in `www/app.js` write the same files as [`list_installed_software.sh`](../useful-scripts/list_installed_software.sh) and [`list_executables.sh`](../useful-scripts/list_executables.sh). If you change a script's output format, change it there too.

@@ -32,6 +32,9 @@ Limits:
 
 - The browser's Ctrl+F only finds rows on screen. The filter still searches the whole list.
 - The fillers' height is the row count × about 33 px. Browsers cap an element's height: about 17.9 million px in Firefox, which is about 530,000 rows, and about 33.5 million px in Chrome. Larger lists would need the fillers scaled.
+- Beyond about 250,000 rows (2^23 px), Chrome places rows to the nearest pixel, because it keeps some positions as 32-bit floats. Scrolled to the very bottom, the last row can end 2–3 px above the bottom of the box. It is harmless.
+
+`node tools/benchmark/executables-table/check.mjs` passes on the fake list, and against the PowerShell server with a real scan (261,109 items).
 
 ### Symptoms
 
