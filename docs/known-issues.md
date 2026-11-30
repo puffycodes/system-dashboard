@@ -1,6 +1,10 @@
 # Known Issues
 
-## The Executables table is slow for very large lists
+Each issue is tagged `KI-<year>-<number>`: the year it was recorded, and a number with at least three digits that starts at 001 each year and goes up by one for each new issue that year (001, 002, …, 999, then 1000). A tag stays with its issue, also once it is fixed, and is never reused.
+
+## KI-2026-001: The Executables table is slow for very large lists
+
+**Recorded:** 2026-11-12
 
 **Status:** fixed with options 1 and 5 (virtual scrolling, and work done once per scan). The notes below are kept as the record of the problem and the options.
 

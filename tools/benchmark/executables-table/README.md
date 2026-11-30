@@ -1,6 +1,6 @@
 # Executables table benchmark
 
-Scripts that time and check the dashboard's Executables table with a long list, in headless Chrome. They were written for the slow-table issue in [docs/known-issues.md](../../../docs/known-issues.md). Run them again after changing the table's code in `www/`.
+Scripts that time and check the dashboard's Executables table with a long list, in headless Chrome. They were written for the slow-table issue, [KI-2026-001](../../../docs/known-issues.md#ki-2026-001-the-executables-table-is-slow-for-very-large-lists). Run them again after changing the table's code in `www/`.
 
 For what they need and how Chrome is run, see the [benchmarks README](../README.md).
 
@@ -54,4 +54,4 @@ Options, for all three scripts:
 | Sort, a column not sorted yet | 31–33 s | 0.06–0.14 s |
 | Sort, a column already sorted | 32 s | under 0.01 s |
 
-The fake list is harder to sort than a real one, which has fewer distinct names. For the real-scan results, see [docs/known-issues.md](../../../docs/known-issues.md).
+The fake list is harder to sort than a real one, which has fewer distinct names. For the real-scan results, see [KI-2026-001](../../../docs/known-issues.md#ki-2026-001-the-executables-table-is-slow-for-very-large-lists).
