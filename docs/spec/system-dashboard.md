@@ -75,6 +75,9 @@ A local web dashboard showing information about the machine it runs on.
         - Columns: Name, Directory, Size, Modified, Category.
         - Size shown in bytes with thousands separators, and sorted as a number.
         - Sorted by directory, then name, by default; click a column header to sort, as in the installed software table.
+        - Each row is one line: a name or directory too long for its column is cut off with `…`, and the full text shows on hover.
+        - The list can have hundreds of thousands of items, so the table scrolls in its own box, with the header row kept in view, and only the rows in view are drawn.
+            - The browser's find (Ctrl+F) therefore only finds rows on screen; the filter searches the whole list.
     - Filter the table by text matching the name or directory (case-insensitive).
     - Show the number of items, or `<shown> of <total>` while a filter is applied.
     - Show when the list was read.

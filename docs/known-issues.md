@@ -2,7 +2,32 @@
 
 ## The Executables table is slow for very large lists
 
-**Status:** open. No option has been chosen yet.
+**Status:** fixed with options 1 and 5 (virtual scrolling, and work done once per scan). The notes below are kept as the record of the problem and the options.
+
+### Result
+
+Measured in headless Chrome on the Go dashboard, on the same kind of Windows machine, with all categories (261,165 items), using `node tools/benchmark/bench.mjs --url ...` (see [tools/benchmark](../tools/benchmark/)):
+
+| Action | Before | After |
+|---|---|---|
+| Show the list after the scan (after the server's response) | 31 s | 0.4 s |
+| Filter (each change of the filter text) | 1.7 s | 0.03–0.06 s |
+| Sort (first click on a column) | 6.6 s | 0.05–0.12 s |
+| Sort (a column or direction already sorted since the scan) | 6.6 s | under 0.01 s |
+
+What changed, in `www/app.js` and `www/style.css`:
+
+- Only the rows in view, plus 20 above and below, are in the DOM. Filler rows above and below keep the scrollbar right. The row height is measured from a drawn row.
+- The table scrolls in its own box, with the header row kept in view, fixed column widths, and one line per row: long names and directories are cut off with "…" and shown in full on hover. The spec says so.
+- When the list loads, each item's lowercase name and directory are joined once for the filter.
+- Sorting: each column's distinct values are ranked once per scan, with the same comparison as before. The rows are then sorted by a single number per row, which is the rank, then the place in the directory-then-name order. Each sorted order is kept until the next scan.
+- Modified sorts by plain text, not the collator. The timestamps all have the same format, so the order is the same, and it is much faster with many distinct times.
+- Sizes are formatted only for the rows drawn, with one shared `Intl.NumberFormat`.
+
+Limits:
+
+- The browser's Ctrl+F only finds rows on screen. The filter still searches the whole list.
+- The fillers' height is the row count × about 33 px. Browsers cap an element's height: about 17.9 million px in Firefox, which is about 530,000 rows, and about 33.5 million px in Chrome. Larger lists would need the fillers scaled.
 
 ### Symptoms
 
@@ -53,9 +78,9 @@ The page doesn't respond during these. With the default category (Executables on
     - This means adding `offset`, `limit`, `filter` and `sort` to `/api/executables` in both servers.
     - It's a big change. The PowerShell server handles one request at a time, so each page request would wait for a scan in progress.
 
-### Recommendation and next steps
+### Recommendation and next steps (done)
 
 - Recommendation: options 1 and 5 together.
 - Before implementing, update `docs/spec/system-dashboard.md` to say that long directories are cut off, with the full path on hover.
 - Keep `src/go/www` and `src/powershell/www` identical.
-- Measure again with all categories: show, filter and sort times. The headless Chrome scripts used for the timings above are in the session scratchpad and aren't part of the repo.
+- Measure again with all categories: show, filter and sort times. The scripts are now in [tools/benchmark](../tools/benchmark/).

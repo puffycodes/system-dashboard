@@ -144,9 +144,19 @@ function showSortOrder(headers, sortKey, sortDir) {
 
 // Executables tab: nothing is searched until Scan is pressed, because a full
 // search can take minutes. The result stays until the next Scan.
+//
+// The list can have hundreds of thousands of items, so only the rows in view
+// are in the DOM: filler rows above and below them keep the scrollbar's size
+// and position right. Every row is one line, so they all have the same height.
 const executables = {
   items: [],
-  sorted: null, // items in the table's sort order, rebuilt when the data or sort changes
+  search: [], // each item's lowercase name and directory, for the filter
+  ranks: {}, // column -> each item's rank in it; see rankExecutables
+  base: null, // the list's own order; see baseOrder
+  sorted: {}, // "<column>:<dir>" -> the items' indexes in that order
+  view: [], // the sorted indexes of the items that match the filter
+  rowHeight: 0, // measured from a drawn row
+  drawn: '', // the range of rows drawn, so scrolling within it draws nothing
   data: null, // last /api/executables response, for Download
   sortKey: 'Directory',
   sortDir: 1,
@@ -161,6 +171,8 @@ const executables = {
     categories: document.querySelectorAll('#panel-executables input[name="category"]'),
     time: document.getElementById('executables-time'),
     status: document.getElementById('executables-status'),
+    scroll: document.getElementById('executables-scroll'),
+    table: document.getElementById('executables-table'),
     body: document.getElementById('executables-body'),
     headers: document.querySelectorAll('#panel-executables th[data-sort]'),
   },
@@ -215,8 +227,7 @@ async function scanExecutables() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
-    executables.items = data.items;
-    executables.sorted = null;
+    setExecutables(data.items);
     executables.data = data;
     els.time.textContent = `Read at ${new Date(data.generatedAt).toLocaleString()} · ` +
       data.categories.map((name) => categoryLabels[name] || name).join(', ');
@@ -234,51 +245,175 @@ async function scanExecutables() {
   }
 }
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-
-function compareExecutables(a, b, key) {
-  return key === 'Size' ? a.Size - b.Size : collator.compare(a[key], b[key]);
+// The lowercase name and directory are worked out once here, not on every
+// change of the filter. A filter can't contain "\0", so a match can't span both.
+function setExecutables(items) {
+  executables.items = items;
+  executables.search = items.map((item) => `${item.Name.toLowerCase()}\0${item.Directory.toLowerCase()}`);
+  executables.ranks = {};
+  executables.base = null;
+  executables.sorted = {};
 }
 
-function renderExecutables() {
-  const { els, sortKey, sortDir } = executables;
-  if (!executables.sorted) {
-    // Ties are broken by directory, then name, the list's own order
-    executables.sorted = [...executables.items].sort((a, b) =>
-      sortDir * compareExecutables(a, b, sortKey) ||
-      collator.compare(a.Directory, b.Directory) ||
-      collator.compare(a.Name, b.Name));
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const sizeFormat = new Intl.NumberFormat();
+
+// How each column's values compare. Text compares as in the installed
+// software table, except Modified: the timestamps all have the same format,
+// so their plain text order is their time order, and it is much faster.
+const compareExecutables = {
+  Name: collator.compare,
+  Directory: collator.compare,
+  Size: (a, b) => a - b,
+  Modified: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+  Category: collator.compare,
+};
+
+// Each item's place in a column's order, as a number, so sorting the list
+// compares numbers. There are far fewer distinct values than items (many files
+// share a directory or a name), so only the distinct values are compared.
+// Values that compare equal get the same rank. Worked out once per column per scan.
+function rankExecutables(key) {
+  if (!executables.ranks[key]) {
+    const { items } = executables;
+    const compare = compareExecutables[key];
+    const values = [...new Set(items.map((item) => item[key]))].sort(compare);
+    const rankOf = new Map();
+    let rank = 0;
+    values.forEach((value, i) => {
+      if (i > 0 && compare(values[i - 1], value) !== 0) rank++;
+      rankOf.set(value, rank);
+    });
+    const ranks = new Uint32Array(items.length);
+    items.forEach((item, i) => { ranks[i] = rankOf.get(item[key]); });
+    executables.ranks[key] = { ranks, count: rank + 1 };
   }
+  return executables.ranks[key];
+}
 
-  const query = els.filter.value.trim().toLowerCase();
-  const rows = query
-    ? executables.sorted.filter((item) =>
-      item.Name.toLowerCase().includes(query) ||
-      item.Directory.toLowerCase().includes(query))
-    : executables.sorted;
+// The list's own order, by directory, then name, which breaks ties in every
+// column's order: order lists the items' indexes in it, and place each
+// item's position in it
+function baseOrder() {
+  if (!executables.base) {
+    const dir = rankExecutables('Directory').ranks;
+    const name = rankExecutables('Name').ranks;
+    const order = new Uint32Array(executables.items.length).map((_, i) => i)
+      .sort((a, b) => dir[a] - dir[b] || name[a] - name[b] || a - b);
+    const place = new Uint32Array(order.length);
+    order.forEach((index, position) => { place[index] = position; });
+    executables.base = { order, place };
+  }
+  return executables.base;
+}
 
-  // Build rows with textContent so names are never interpreted as HTML
-  const fragment = document.createDocumentFragment();
-  for (const item of rows) {
-    const tr = document.createElement('tr');
-    const cells = [
-      [item.Name], [item.Directory], [item.Size.toLocaleString(), 'num'], [item.Modified, 'nowrap'], [item.Category],
-    ];
-    for (const [value, className] of cells) {
-      const td = document.createElement('td');
-      td.textContent = value;
-      if (className) td.className = className;
-      tr.appendChild(td);
+// The items' indexes in the table's sort order. Each order is sorted once per
+// scan, so going back to a column, or reversing it again, sorts nothing.
+function sortedExecutables() {
+  const { sorted, sortKey, sortDir } = executables;
+  const cacheKey = `${sortKey}:${sortDir}`;
+  if (!sorted[cacheKey]) {
+    // One number per item, (rank in the column) × n + (place in the list's own
+    // order), so a plain numeric sort, much faster than one with a compare
+    // function, sorts by the column and then breaks ties. The numbers stay
+    // below n², exact in a double for any list that fits in memory.
+    const { order, place } = baseOrder();
+    const { ranks, count } = rankExecutables(sortKey);
+    const n = order.length;
+    const keys = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const rank = sortDir === 1 ? ranks[i] : count - 1 - ranks[i];
+      keys[i] = rank * n + place[i];
     }
-    fragment.appendChild(tr);
+    keys.sort();
+    const indexes = new Uint32Array(n);
+    for (let k = 0; k < n; k++) indexes[k] = order[keys[k] % n];
+    sorted[cacheKey] = indexes;
   }
-  els.body.replaceChildren(fragment);
+  return sorted[cacheKey];
+}
+
+// Sort and filter the list, then draw it from the top
+function renderExecutables() {
+  const { els, sortKey, sortDir, search } = executables;
+  const query = els.filter.value.trim().toLowerCase();
+  const sorted = sortedExecutables();
+  executables.view = query ? sorted.filter((i) => search[i].includes(query)) : sorted;
 
   els.count.textContent = query
-    ? `${rows.length} of ${executables.items.length}`
+    ? `${executables.view.length} of ${executables.items.length}`
     : `${executables.items.length}`;
-
+  els.table.setAttribute('aria-rowcount', String(executables.view.length + 1));
   showSortOrder(els.headers, sortKey, sortDir);
+
+  els.scroll.scrollTop = 0;
+  executables.drawn = '';
+  drawExecutables();
+}
+
+// Rows drawn above and below the ones in view, so a short scroll shows no gap
+const OVERSCAN = 20;
+
+// Draw the rows in view, with filler rows for the ones above and below
+function drawExecutables() {
+  const { els, view } = executables;
+  const rowHeight = executables.rowHeight || 33;
+  const top = Math.max(0, els.scroll.scrollTop - els.table.tHead.offsetHeight);
+  const first = Math.min(view.length, Math.max(0, Math.floor(top / rowHeight) - OVERSCAN));
+  const last = Math.min(view.length, Math.ceil((top + els.scroll.clientHeight) / rowHeight) + OVERSCAN);
+  const range = `${first}-${last}`;
+  if (range === executables.drawn) return;
+  executables.drawn = range;
+
+  const fragment = document.createDocumentFragment();
+  fragment.appendChild(fillerRow(first * rowHeight));
+  for (let i = first; i < last; i++) fragment.appendChild(executableRow(executables.items[view[i]], i));
+  fragment.appendChild(fillerRow((view.length - last) * rowHeight));
+  els.body.replaceChildren(fragment);
+
+  // The fillers assume a row height: measure a real row, and redraw if it
+  // differs (e.g. another font or zoom level). Hidden, it measures 0.
+  if (last > first) {
+    const measured = els.body.rows[1].getBoundingClientRect().height;
+    if (measured > 0 && Math.abs(measured - rowHeight) > 0.01) {
+      executables.rowHeight = measured;
+      executables.drawn = '';
+      drawExecutables();
+    }
+  }
+}
+
+function fillerRow(height) {
+  const tr = document.createElement('tr');
+  tr.className = 'filler';
+  tr.setAttribute('aria-hidden', 'true');
+  const td = document.createElement('td');
+  td.colSpan = 5;
+  td.style.height = `${height}px`;
+  tr.appendChild(td);
+  return tr;
+}
+
+// Built with textContent so names are never interpreted as HTML. A long name
+// or directory is cut off with "…", so its full text is shown on hover.
+function executableRow(item, index) {
+  const tr = document.createElement('tr');
+  tr.setAttribute('aria-rowindex', String(index + 2)); // the header row is 1
+  const cells = [
+    [item.Name, '', true],
+    [item.Directory, '', true],
+    [sizeFormat.format(item.Size), 'num'],
+    [item.Modified, 'nowrap'],
+    [item.Category],
+  ];
+  for (const [value, className, hover] of cells) {
+    const td = document.createElement('td');
+    td.textContent = value;
+    if (className) td.className = className;
+    if (hover) td.title = value;
+    tr.appendChild(td);
+  }
+  return tr;
 }
 
 // Download: the same formats and layout as list_installed_software.sh and
@@ -452,7 +587,6 @@ function sortOnClick(state, render) {
         state.sortKey = th.dataset.sort;
         state.sortDir = 1;
       }
-      state.sorted = null;
       render();
     });
   }
@@ -469,6 +603,23 @@ executables.els.filter.addEventListener('input', () => {
   // The list can be long, so wait for a pause in typing
   clearTimeout(filterTimer);
   filterTimer = setTimeout(renderExecutables, 150);
+});
+// Draw the rows that come into view, at most once per frame
+let drawPending = false;
+function drawSoon() {
+  if (drawPending) return;
+  drawPending = true;
+  requestAnimationFrame(() => {
+    drawPending = false;
+    drawExecutables();
+  });
+}
+executables.els.scroll.addEventListener('scroll', drawSoon);
+window.addEventListener('resize', drawSoon);
+// A hidden tab has no height, so draw again when the tab is shown
+window.addEventListener('hashchange', () => {
+  executables.drawn = '';
+  drawSoon();
 });
 executables.els.scan.addEventListener('click', scanExecutables);
 executables.els.download.addEventListener('click', downloadExecutables);

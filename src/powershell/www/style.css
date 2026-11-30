@@ -35,7 +35,11 @@ body {
 }
 
 header, main { max-width: 1000px; margin: 0 auto; }
-main { display: grid; gap: 16px; }
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a wide table scrolls in its box instead of widening the page */
+  gap: 16px;
+}
 header { margin-bottom: 16px; }
 h1 { margin: 0; font-size: 22px; }
 h2 { margin: 0; font-size: 16px; }
@@ -141,3 +145,28 @@ td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 td.nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
 tbody tr:hover { background: var(--row-hover); }
+
+/* The Executables table: only the rows in view are drawn (see app.js), so
+   every row is one line high and the columns have fixed widths. It scrolls in
+   its own box, with the header row kept in view. */
+.table-wrap.virtual { max-height: 70vh; overflow: auto; }
+.virtual table { table-layout: fixed; min-width: 760px; }
+.virtual .col-name { width: 22%; }
+.virtual .col-size { width: 110px; }
+.virtual .col-modified { width: 210px; }
+.virtual .col-category { width: 100px; }
+.virtual thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset 0 -1px var(--border); /* the border scrolls away when the header is sticky */
+}
+.virtual td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.virtual tr.filler, .virtual tr.filler:hover { background: none; }
+.virtual tr.filler td { padding: 0; border: 0; }

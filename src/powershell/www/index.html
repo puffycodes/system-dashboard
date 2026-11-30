@@ -100,10 +100,17 @@
       <p id="executables-time" class="muted"></p>
       <p id="executables-status" class="muted" role="status">Choose the categories and press Scan. Searching the local disks can take several minutes.</p>
 
-      <div class="table-wrap">
-        <table>
+      <div id="executables-scroll" class="table-wrap virtual">
+        <table id="executables-table">
+          <colgroup>
+            <col class="col-name">
+            <col>
+            <col class="col-size">
+            <col class="col-modified">
+            <col class="col-category">
+          </colgroup>
           <thead>
-            <tr>
+            <tr aria-rowindex="1">
               <th scope="col" data-sort="Name">Name</th>
               <th scope="col" data-sort="Directory">Directory</th>
               <th scope="col" data-sort="Size" class="num">Size</th>
