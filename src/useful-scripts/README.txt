@@ -59,10 +59,12 @@ Fields:
 
   Host Name      The computer name (uname -n on Linux and macOS), the same
                  as in the other scripts' host tag.
-  IP Addresses   The addresses of the machine's active network interfaces,
-                 IPv4 first (from ifconfig on macOS). Loopback and
-                 link-local addresses (127.x.x.x, ::1, 169.254.x.x, fe80::)
-                 are skipped. Shown as N/A if there are none.
+  IP Addresses   The addresses of the machine's network interfaces, IPv4
+                 first: on Windows and macOS the interfaces that are up
+                 (from ifconfig on macOS), and on Linux every global
+                 address that ip addr show scope global lists. Loopback
+                 and link-local addresses (127.x.x.x, ::1, 169.254.x.x,
+                 fe80::) are skipped. Shown as N/A if there are none.
   Timestamp      When the information was read, in ISO 8601 local time with
                  its time-zone offset (e.g. 2026-11-12T10:54:59+08:00). The
                  batch script uses the system's date and time format

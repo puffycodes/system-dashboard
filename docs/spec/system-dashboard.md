@@ -53,6 +53,8 @@ A local web dashboard showing information about the machine it runs on.
         - A label for the dropdown menu that says "Download Format".
         - The file formats should follow exactly those in [list_installed_software](list_installed_software.md).
         - Default download file name should be installed_software_<hostname>_<YYYYMMDD_HHMMSS>.<extension>.
+            - The time is when the list was read, in the machine's local time, as in the file's timestamp.
+            - Characters that Windows doesn't allow in file names (`< > : " / \ | ? *` and control characters) are replaced with `_` in the host name.
         - The file includes the host tag (host name and timestamp), as list_installed_software does by default.
         - The file contains the whole list in list_installed_software's order, whatever the table's filter and sort.
         - The button is disabled until the list has loaded and while it is being refreshed.
@@ -66,6 +68,7 @@ A local web dashboard showing information about the machine it runs on.
             - It is ticked when all five are ticked, and shown as partly ticked when only some are.
             - Ticking or clearing a category updates it.
         - Changing them takes effect on the next Scan.
+        - Scan is disabled while no category is ticked.
     - Read only when asked: nothing is searched until the Scan button is pressed, because a full search can take minutes.
         - While scanning, show a message with the elapsed time, and disable Scan and Download.
         - A scan can't be cancelled.
@@ -75,16 +78,17 @@ A local web dashboard showing information about the machine it runs on.
         - Columns: Name, Directory, Size, Modified, Category.
         - Size shown in bytes with thousands separators, and sorted as a number.
         - Sorted by directory, then name, by default; click a column header to sort, as in the installed software table.
+            - Files with the same value in the sorted column stay in directory, then name order, in either direction.
         - Each row is one line: a name or directory too long for its column is cut off with `…`, and the full text shows on hover.
         - The list can have hundreds of thousands of items, so the table scrolls in its own box, with the header row kept in view, and only the rows in view are drawn.
             - The browser's find (Ctrl+F) therefore only finds rows on screen; the filter searches the whole list.
     - Filter the table by text matching the name or directory (case-insensitive).
     - Show the number of items, or `<shown> of <total>` while a filter is applied.
-    - Show when the list was read.
+    - Show when the list was read, and which categories were searched.
     - Download button to download the list, as for the installed software.
         - A dropdown menu to select the format, labelled "Download Format".
         - The file formats follow exactly those of [list_executables](list_executables.md).
-        - Default download file name should be executables_<hostname>_<YYYYMMDD_HHMMSS>.<extension>.
+        - Default download file name should be executables_<hostname>_<YYYYMMDD_HHMMSS>.<extension>, made as for the installed software.
         - The file includes the host tag (host name and timestamp), as list_executables does by default.
         - The file contains the whole list in list_executables' order, whatever the table's filter and sort.
     - Show an error message if the list can't be read.

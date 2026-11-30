@@ -4,7 +4,9 @@
     - Host Name
         - The computer name (`uname -n` on Linux and macOS), the same as in [list_installed_software](list_installed_software.md) and [list_executables](list_executables.md), so their files can be matched to this host.
     - IP Addresses
-        - The addresses of the machine's active network interfaces, IPv4 first.
+        - The addresses of the machine's network interfaces, IPv4 first.
+            - On Windows and macOS, only the interfaces that are up.
+            - On Linux, every global address that `ip addr show scope global` lists, including those of an interface that is down.
         - Loopback and link-local addresses (`127.x.x.x`, `::1`, `169.254.x.x`, `fe80::`) are skipped.
         - Shown as `N/A` if there are none (an empty list in json).
     - Timestamp
