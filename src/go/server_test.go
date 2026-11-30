@@ -229,8 +229,12 @@ func TestErrors(t *testing.T) {
 		{http.MethodPost, "/api/executables", http.StatusMethodNotAllowed},
 	}
 	for _, tt := range tests {
-		if rec := serve(t, tt.method, tt.path); rec.Code != tt.status {
+		rec := serve(t, tt.method, tt.path)
+		if rec.Code != tt.status {
 			t.Errorf("%s %s: status %d, want %d", tt.method, tt.path, rec.Code, tt.status)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s %s: Cache-Control %q, want no-store", tt.method, tt.path, got)
 		}
 	}
 }
