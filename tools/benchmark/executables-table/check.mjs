@@ -2,8 +2,10 @@
 // orders, the filter, and the rows drawn while scrolling. Exits with 1 if a
 // check fails. See README.md.
 //
-//   node tools/benchmark/check.mjs [--www <dir> | --url <url>] [--items <n>]
-import { options, startDashboard, startBrowser, openAndScan } from './lib.mjs';
+//   node tools/benchmark/executables-table/check.mjs [--www <dir> | --url <url>] [--items <n>]
+import { reportChecks } from '../lib/cli.mjs';
+import { startBrowser } from '../lib/browser.mjs';
+import { tableOptions, startTableDashboard, openAndScan } from './scan.mjs';
 
 // Runs in the page, after a scan. It uses app.js's state and functions.
 async function pageChecks() {
@@ -80,8 +82,8 @@ async function pageChecks() {
   return errors;
 }
 
-const opts = options();
-const dashboard = await startDashboard(opts);
+const opts = tableOptions();
+const dashboard = await startTableDashboard(opts);
 const browser = await startBrowser();
 let errors;
 try {
@@ -91,6 +93,4 @@ try {
   await browser.close();
   dashboard.close();
 }
-for (const error of errors) console.log(`FAIL  ${error}`);
-console.log(errors.length ? `${errors.length} checks failed` : 'All checks passed');
-process.exitCode = errors.length ? 1 : 0;
+reportChecks(errors);

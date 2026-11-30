@@ -6,7 +6,7 @@
 
 ### Result
 
-Measured in headless Chrome on the Go dashboard, on the same kind of Windows machine, with all categories (261,165 items), using `node tools/benchmark/bench.mjs --url ...` (see [tools/benchmark](../tools/benchmark/)):
+Measured in headless Chrome on the Go dashboard, on the same kind of Windows machine, with all categories (261,165 items), using `node tools/benchmark/executables-table/bench.mjs --url ...` (see [tools/benchmark/executables-table](../tools/benchmark/executables-table/)):
 
 | Action | Before | After |
 |---|---|---|
@@ -83,4 +83,4 @@ The page doesn't respond during these. With the default category (Executables on
 - Recommendation: options 1 and 5 together.
 - Before implementing, update `docs/spec/system-dashboard.md` to say that long directories are cut off, with the full path on hover.
 - Keep `src/go/www` and `src/powershell/www` identical.
-- Measure again with all categories: show, filter and sort times. The scripts are now in [tools/benchmark](../tools/benchmark/).
+- Measure again with all categories: show, filter and sort times. The scripts are now in [tools/benchmark/executables-table](../tools/benchmark/executables-table/).

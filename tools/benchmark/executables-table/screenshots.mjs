@@ -1,16 +1,18 @@
 // Take screenshots of the Executables tab with a long list, scrolled to the
 // middle: wide in the light and dark themes, and in a narrow window. See README.md.
 //
-//   node tools/benchmark/screenshots.mjs [--www <dir> | --url <url>] [--out <dir>]
+//   node tools/benchmark/executables-table/screenshots.mjs [--www <dir> | --url <url>] [--items <n>] [--out <dir>]
 //
-// The default folder is tmp/benchmark, which git ignores.
+// The default folder is tmp/benchmark/executables-table, which git ignores.
 import fs from 'node:fs';
 import path from 'node:path';
-import { options, startDashboard, startBrowser, openAndScan } from './lib.mjs';
+import { outputDir } from '../lib/cli.mjs';
+import { startBrowser } from '../lib/browser.mjs';
+import { tableOptions, startTableDashboard, openAndScan } from './scan.mjs';
 
-const opts = options({ out: { type: 'string', default: path.join('tmp', 'benchmark') } });
+const opts = tableOptions({ out: { type: 'string', default: outputDir('executables-table') } });
 fs.mkdirSync(opts.out, { recursive: true });
-const dashboard = await startDashboard(opts);
+const dashboard = await startTableDashboard(opts);
 const browser = await startBrowser();
 
 try {

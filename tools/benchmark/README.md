@@ -1,57 +1,44 @@
-# Executables table benchmark
+# Benchmarks
 
-Scripts that time and check the dashboard's Executables table with a long list, in headless Chrome. They were written for the slow-table issue in [docs/known-issues.md](../../docs/known-issues.md). Run them again after changing the table's code in `www/`.
+Scripts that time and check the dashboard from the outside: in a browser, or through its API. Each benchmark has its own folder and README.
 
-They need Node 22 or later and Chrome or Edge, and nothing else to install. If Chrome isn't found, set `CHROME` to its path. Chrome runs with its own temporary profile, which is deleted afterwards, so the browser you use isn't touched.
+| Benchmark | |
+|---|---|
+| [`executables-table/`](executables-table/) | The Executables table with a list of about 270,000 items: how long showing, filtering and sorting take, and whether the rows, sort orders and filter are right. |
 
-Run them from the repo root:
+They need Node 22 or later, and the browser ones need Chrome or Edge. There's nothing else to install. If Chrome isn't found, set `CHROME` to its path. Chrome runs headless with its own temporary profile, which is deleted afterwards, so the browser you use isn't touched.
 
-```sh
-node tools/benchmark/bench.mjs          # timings
-node tools/benchmark/check.mjs          # correctness; exits with 1 if a check fails
-node tools/benchmark/screenshots.mjs    # screenshots into tmp/benchmark/
+Run them from the repo root, e.g. `node tools/benchmark/executables-table/bench.mjs`.
+
+Benchmarks of the Go code itself belong next to it in `src/go`, as Go benchmarks (`go test -bench`), not here.
+
+## Layout
+
+```
+tools/benchmark/
+├── lib/                 shared code
+│   ├── browser.mjs      headless Chrome, driven through the Chrome DevTools Protocol
+│   ├── server.mjs       a server for a www folder, with fake API answers
+│   └── cli.mjs          the shared options, and printing times and check results
+├── fixtures/            fake API data, shared by the benchmarks that need it
+│   └── executables.mjs  a fake /api/executables list, the same on every run
+└── <name>/              one folder per benchmark, named for what it measures
+    ├── README.md
+    └── *.mjs
 ```
 
-## What they test against
+- `lib/browser.mjs`: `startBrowser()` returns `open(url)`, `evaluate(expression)`, `send(method, params)` for any DevTools Protocol command, `once(event)` and `close()`. `timed(browser, statements)` times statements in the page until the browser has drawn the result.
+- `lib/server.mjs`: `startServer(www, routes)` serves a www folder and answers each path in `routes` with its value as JSON. `/api/host`, `/api/software` and `/api/executables` have small default answers, so the page always loads. `startDashboard(opts, routes)` uses the running dashboard at `--url` instead, when it is given.
+- `lib/cli.mjs`: `options(extra)` parses `--www` and `--url`, plus a benchmark's own options. `printTimes(results)` prints `[label, ms]` pairs. `reportChecks(errors)` prints the failures and sets the exit code. `outputDir(name)` is where files such as screenshots go.
 
-By default, each script serves `src/go/www` from a small Node server that gives fake answers to the API. `/api/executables` returns 271,962 made-up items, as many as a full scan of a typical Windows machine. The items are the same on every run and shaped like a real list: many files share a directory or a name, some names differ only in case, sizes and times are mostly distinct, and directories are long.
+## Adding a benchmark
 
-Options, for all three scripts:
-
-| Option | |
-|---|---|
-| `--www <dir>` | Serve another www folder, e.g. `src/powershell/www`, or an older copy to compare with. |
-| `--items <n>` | The fake list's length, e.g. `--items 5000` for a quick run. |
-| `--url <url>` | Use a running dashboard instead, with a real scan of the local disks, e.g. `--url http://localhost:8080`. Start the Go version with `-open=false` so it doesn't open a browser. The scan takes minutes. |
-
-`screenshots.mjs` also takes `--out <dir>`, where the screenshots go. The default is `tmp/benchmark`, which git ignores.
-
-## The scripts
-
-- `bench.mjs` ticks All, presses Scan, and prints how long each step takes, until the browser has drawn the result:
-    - **Show, from pressing Scan.** With `--url`, this includes the scan.
-    - **Show, the page's work only.** It prepares and draws the list again, without the network.
-    - **Filter and sort.** Two filters and clearing the filter, then sorts by Name, Name reversed, Size and Modified, and Name again, which is already sorted.
-- `check.mjs` checks, after a scan:
-    - **Sort orders.** Every column, in both directions, against a plain sort with the comparison the table used before it was sped up, with ties broken by directory, then name.
-    - **The filter.** Rows matching the name or directory, case-insensitive, and the `<shown> of <total>` count.
-    - **Scrolling.** At several points, the first row in view is the right one and shows its item. At the bottom, the last row is the list's last.
-    - **Layout.** The header row stays in view, a long directory is cut off with its full text on hover, and only about the rows in view are in the page.
-- `screenshots.mjs` scrolls to the middle of the list and saves `light.png` and `dark.png` at 1280 px wide, and `narrow.png` at 420 px.
-- `lib.mjs` has the code they share: the fake list and server, and starting and driving Chrome through the Chrome DevTools Protocol.
-
-`check.mjs` and the "page's work only" timing call the page's own functions and state in `app.js`, such as `executables`, `setExecutables` and `renderExecutables`. If those are renamed, update the scripts. On a page that doesn't have them, such as the version before the speed-up, `bench.mjs` skips that timing.
-
-## Results
-
-`bench.mjs` with 271,962 fake items, on the Windows machine the issue was measured on. "Before" is the table before the speed-up, which drew every row:
-
-| Step | Before | After |
-|---|---|---|
-| Show, from pressing Scan | 37 s | 1.7 s |
-| Show, the page's work only | — | 0.9 s |
-| Filter | 13–29 s | 0.01–0.16 s |
-| Sort, a column not sorted yet | 31–33 s | 0.06–0.14 s |
-| Sort, a column already sorted | 32 s | under 0.01 s |
-
-The fake list is harder to sort than a real one, which has fewer distinct names. For the real-scan results, see [docs/known-issues.md](../../docs/known-issues.md).
+1. Make a folder named for what it measures, e.g. `software-table/` or `api-response-times/`.
+2. Use the shared options: `--www <dir>` to serve a www folder with fake data (by default `src/go/www`), and `--url <url>` to use a running dashboard with real data. Add its own options with `options({ ... })`.
+3. Put fake data that another benchmark could use in `fixtures/`, and pass it to the server as routes.
+4. Follow the same conventions:
+    - A script that times prints a table with `printTimes`.
+    - A script that checks reports with `reportChecks`, so it exits with 1 when a check fails.
+    - Files it writes go in `outputDir('<name>')`, which is `tmp/benchmark/<name>/` and ignored by git.
+5. Write its README: what it measures, how to run it, and its results with the machine they were measured on.
+6. Add it to the table above.

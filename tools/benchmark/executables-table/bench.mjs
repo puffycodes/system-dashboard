@@ -1,13 +1,15 @@
 // Time the Executables table with a long list: showing it after a scan,
 // filtering and sorting. See README.md.
 //
-//   node tools/benchmark/bench.mjs                  fake list, src/go/www
-//   node tools/benchmark/bench.mjs --www <dir>      fake list, another www folder
-//   node tools/benchmark/bench.mjs --url <url>      a running dashboard, real scan
-import { options, startDashboard, startBrowser, openAndScan, timed } from './lib.mjs';
+//   node tools/benchmark/executables-table/bench.mjs                  fake list, src/go/www
+//   node tools/benchmark/executables-table/bench.mjs --www <dir>      fake list, another www folder
+//   node tools/benchmark/executables-table/bench.mjs --url <url>      a running dashboard, real scan
+import { printTimes } from '../lib/cli.mjs';
+import { startBrowser, timed } from '../lib/browser.mjs';
+import { tableOptions, startTableDashboard, openAndScan } from './scan.mjs';
 
-const opts = options();
-const dashboard = await startDashboard(opts);
+const opts = tableOptions();
+const dashboard = await startTableDashboard(opts);
 const browser = await startBrowser();
 
 try {
@@ -39,8 +41,7 @@ try {
   const count = await browser.evaluate(`document.getElementById('executables-count').textContent`);
   const rows = await browser.evaluate(`document.getElementById('executables-body').rows.length`);
   console.log(`${count} items, ${rows} table rows in the page\n`);
-  const width = Math.max(...results.map(([label]) => label.length));
-  for (const [label, ms] of results) console.log(`${label.padEnd(width)}  ${String(ms).padStart(7)} ms`);
+  printTimes(results);
 } finally {
   await browser.close();
   dashboard.close();
