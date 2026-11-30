@@ -69,7 +69,12 @@ async function pageChecks() {
   const last = drawnRows().pop();
   const boxRect = box.getBoundingClientRect();
   if (Number(last.getAttribute('aria-rowindex')) !== items.length + 1) errors.push(`The last row drawn is ${last.getAttribute('aria-rowindex')}`);
-  if (Math.abs(last.getBoundingClientRect().bottom - boxRect.bottom) > 2) errors.push('The last row does not end at the bottom of the box');
+  // Chrome keeps some positions as 32-bit floats, so far down a long list
+  // they are only as precise as a float at that height: whole pixels beyond
+  // 2^23 px (about 250,000 rows). Allow 2 px, plus 2 steps of that precision.
+  const precision = 2 ** (Math.floor(Math.log2(box.scrollHeight)) - 23);
+  const gap = last.getBoundingClientRect().bottom - boxRect.bottom;
+  if (Math.abs(gap) > 2 + 2 * precision) errors.push(`The last row ends ${gap.toFixed(2)} px from the bottom of the box`);
 
   // The header stays in view, and long directories are cut off, in full on hover
   const headTop = head.querySelector('th').getBoundingClientRect().top; // the cells stay in view, not the thead
